@@ -1,7 +1,7 @@
 {
   "name": "fanyi-fanyi",
-  "version": "0.1.0",
-  "description": "翻译翻译 —— 你说人话，师爷把精品提示词翻出来",
+  "version": "0.2.0",
+  "description": "翻译翻译：你说人话，师爷把活派给最合适的 skill；没有才翻 3199 条提示词兜底。",
   "type": "module",
   "bin": {
     "fanyi": "bin/fanyi.mjs"
@@ -15,5 +15,15 @@
     "test": "node scripts/selftest.mjs"
   },
   "license": "MIT",
-  "keywords": ["prompt", "prompts", "agent-skill", "claude-code", "chatgpt"]
+  "keywords": [
+    "agent-skills",
+    "ai-agents",
+    "bm25",
+    "chinese",
+    "claude-code",
+    "deepseek-harness",
+    "prompt-library",
+    "router",
+    "skill-dispatch"
+  ]
 }

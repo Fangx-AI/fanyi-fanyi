@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BM25, search } from '../src/search.mjs';
 import { hydrate } from '../src/doc.mjs';
+import { discoverSkills } from '../src/skills.mjs';
+import { indexSkills, route } from '../src/dispatch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docs = fs.readFileSync(path.join(ROOT, 'data/prompts.jsonl'), 'utf8')
@@ -46,6 +48,29 @@ for (const c of NEGATIVE) {
   const ok = !results.some((r) => r.genre === 'image');
   ok ? pass++ : fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.q[0]}（非做图需求，不该出现画图提示词）  →  ${results.map((r) => `${r.title}(${r.genre})`).join(' | ') || '(空)'}`);
+}
+
+// Dispatch: with skills installed, a few plain sentences must land on the right
+// desk — and the trigger phrase alone must not send the agent in circles.
+const skills = discoverSkills();
+if (skills.length) {
+  const skillIndex = indexSkills(skills);
+  const DISPATCH = [
+    { q: '月光族怎么存钱，帮我理理财', want: 'money-coach' },
+    { q: '剪个口播视频，把口癖和停顿去掉', want: 'chatcut-talking-head-guide' },
+  ];
+  for (const c of DISPATCH) {
+    const r = route(c.q, { skillIndex, promptIndex: index });
+    const ok = r.kind === 'skill' && r.skill.name === c.want;
+    ok ? pass++ : fail++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  派活「${c.q}」 → ${r.kind}${r.skill ? ':' + r.skill.name : ''}（期望 ${c.want}）`);
+  }
+  const bare = route('翻译翻译', { skillIndex });
+  const ok = bare.kind === 'none';
+  ok ? pass++ : fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  只说触发词 → ${bare.kind}（期望 none，去看上一条）`);
+} else {
+  console.log('SKIP  本机没装别的 skill，跳过调度断言（不影响提示词检索）');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

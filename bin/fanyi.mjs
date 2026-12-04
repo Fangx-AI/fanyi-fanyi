@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
- * 翻译翻译 CLI —— 师爷从库里翻出一条最像的提示词。
+ * 翻译翻译 CLI —— 师爷听懂人话，决定把活派给谁。
  *
- *   node bin/fanyi.mjs match "帮我写个周报" "weekly report" --top 8 --json
+ *   node bin/fanyi.mjs route "帮我理理财"           先找本机 skill，找不到再翻提示词
+ *   node bin/fanyi.mjs skills                       列出本机能派的 skill
+ *   node bin/fanyi.mjs match "帮我写个周报" --top 8   只翻提示词库
  *   node bin/fanyi.mjs show as-0231
- *   node bin/fanyi.mjs list --source aishort --limit 20
  *   node bin/fanyi.mjs stats
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BM25, search } from '../src/search.mjs';
 import { hydrate } from '../src/doc.mjs';
+import { discoverSkills, skillRoots } from '../src/skills.mjs';
+import { indexSkills, route } from '../src/dispatch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -48,15 +50,6 @@ function loadCorpus() {
 
 function manifest() {
   return JSON.parse(fs.readFileSync(path.join(DATA, 'manifest.json'), 'utf8'));
-}
-
-/** 默认铸到哪个 skills 目录：有 .dsh 就 dsh，只有 .claude 就 claude。 */
-function defaultSkillsDir() {
-  const home = os.homedir();
-  const dsh = path.join(home, '.dsh', 'skills');
-  const claude = path.join(home, '.claude', 'skills');
-  if (fs.existsSync(claude) && !fs.existsSync(dsh)) return claude;
-  return dsh;
 }
 
 function printMatchJSON(queries, results, weak) {
@@ -178,90 +171,95 @@ const COMMANDS = {
       for (const p of problems) console.log(`  ✗ ${p}`);
       process.exit(1);
     }
-    console.log(`师爷在岗。Node ${process.versions.node} · ${total} 条提示词`);
+    const skills = discoverSkills();
+    const dirs = skillRoots().map((d) => (fs.existsSync(d) ? d : `${d}(无)`));
+
+    console.log(`师爷在岗。Node ${process.versions.node} · ${total} 条提示词 · ${skills.length} 个 skill 可派`);
     console.log(`  ${sample}`);
     console.log(`  数据: ${dataFile}`);
+    console.log(`  扫了: ${dirs.join(' · ')}`);
+    if (!skills.length) console.log('  注意: 一个 skill 都没扫到，只能走提示词兜底（用 FANYI_SKILL_DIRS 指定目录）');
   },
 
-  forge() {
-    const id = flags.id ? String(flags.id) : positional[0];
-    if (!id) {
-      console.error('用法: fanyi forge <id> [--phrase "写周报,周报"] [--name weekly-report] [--dir 目录] [--force] [--dry]');
+  route() {
+    const text = positional.join(' ').trim();
+    if (!text) {
+      console.error('用法: fanyi route "你把需求说人话" [--top 6] [--json]');
       process.exit(1);
     }
-    const { docs } = loadCorpus();
-    const doc = docs.find((d) => d.id === id) || docs.find((d) => d.id.endsWith(id));
-    if (!doc) {
-      console.error(`没有这个 id: ${id}`);
-      process.exit(1);
+    const top = Number(flags.top) || 6;
+    const skills = discoverSkills();
+    const skillIndex = indexSkills(skills);
+
+    let corpus = null;
+    try {
+      corpus = loadCorpus();
+    } catch {
+      // 没有提示词数据也能派活，只是少了兜底那一层
+    }
+    const d = route(text, { skillIndex, promptIndex: corpus?.index, top });
+
+    if (flags.json) {
+      const payload = { ok: true, queries: [text], skillCount: skills.length, ...d };
+      return process.stdout.write(JSON.stringify(payload, null, 2) + '\n');
     }
 
-    const phrases = String(flags.phrase || doc.title)
-      .split(/[,，、|]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const name = flags.name || `fanyi-${doc.id}`;
-    const dir = path.resolve(String(flags.dir || defaultSkillsDir()));
-    const target = path.join(dir, name);
-
-    const desc = `用户说「${phrases.join('」「')}」或提出类似需求时使用。这条来自翻译翻译库《${doc.title}》，按固定提示词把用户的材料整理成可直接用的结果。`;
-    const md = `---
-name: ${name}
-description: ${desc.replace(/\n/g, ' ')}
----
-
-# ${doc.title}
-
-## 什么时候用
-
-用户说「${phrases.join('」「')}」，或提出同类需求时。
-
-${doc.desc ? `${doc.desc}\n\n` : ''}## 怎么干
-
-1. 缺的关键信息一次只问一个，别追着问三四个。
-2. 下面这段提示词是主体，**原文照用**，不要改写规则、不要另起一套：
-
-\`\`\`\`text
-${doc.prompt}
-\`\`\`\`
-
-3. 提示词里的占位符（如 \`[输入内容]\`、\`{{topic}}\`）用用户给的信息填。用户没给的部分，问，或者留空并说明。
-4. 输出用中文，格式按提示词里要求的来。
-
-## 出处
-
-- 翻译翻译库 \`${doc.id}\` ·《${doc.title}》· 来源 \`${doc.source}\`
-- 上游：${doc.url}
-- 许可：${doc.license || '见上游'}
-- 重新铸：\`node bin/fanyi.mjs forge ${doc.id} --force\`
-`;
-
-    if (flags.dry) return process.stdout.write(md);
-
-    if (fs.existsSync(target) && !flags.force) {
-      console.error(`${target} 已经存在，加 --force 覆盖`);
-      process.exit(1);
+    if (d.kind === 'skill') {
+      console.log('师爷听明白了。');
+      console.log(`  派给：${d.skill.name}   (把握 ${d.skill.confidence} · 覆盖 ${d.skill.coverage})`);
+      console.log(`  它管：${truncate(d.skill.description, 100)}`);
+      console.log(`  在哪：${d.skill.dir}`);
+      if (d.skill.why.length) console.log(`  撞上：${d.skill.why.join(', ')}`);
+      console.log(`\n下一步：用 skill 工具加载 ${d.skill.name}，把用户原话原样交给它。`);
+      if (d.alternatives.length) {
+        console.log('\n备选：');
+        for (const s of d.alternatives.slice(0, 3)) console.log(`  ${s.name}  (把握 ${s.confidence})  ${truncate(s.description, 50)}`);
+      }
+      return;
     }
-    fs.mkdirSync(target, { recursive: true });
-    fs.writeFileSync(path.join(target, 'SKILL.md'), md, 'utf8');
-    fs.writeFileSync(
-      path.join(target, 'fanyi.json'),
-      JSON.stringify({ id: doc.id, title: doc.title, source: doc.source, url: doc.url, license: doc.license, phrases, forgedAt: new Date().toISOString() }, null, 2) + '\n',
-      'utf8',
-    );
-    console.log(`师爷铸好了：${path.join(target, 'SKILL.md')}`);
-    console.log(`以后直接说「${phrases[0]}」就行。`);
+
+    if (d.kind === 'prompt') {
+      const p = d.prompt;
+      console.log('没有对口的 skill，师爷翻了一条提示词。');
+      console.log(`  《${p.titleAlt ? p.title + ' / ' + p.titleAlt : p.title}》  [${p.id}]  覆盖 ${p.coverage}`);
+      if (p.desc) console.log(`  说明：${truncate(p.desc, 90)}`);
+      if (p.why.length) console.log(`  撞上：${p.why.join(', ')}`);
+      console.log(`\n下一步：node bin/fanyi.mjs show ${p.id}，照着它的结构干活。`);
+      return;
+    }
+
+    console.log('师爷两边都翻了，没有能直接用的。');
+    console.log(`  ${d.hint}`);
+    if (d.alternatives.length) {
+      console.log('\n最接近的几个 skill（都没到线）：');
+      for (const s of d.alternatives) console.log(`  ${s.name}  (把握 ${s.confidence})`);
+    }
+  },
+
+  skills() {
+    const roots = skillRoots();
+    const all = discoverSkills({ roots });
+    if (flags.json) {
+      return process.stdout.write(
+        JSON.stringify({ ok: true, count: all.length, roots, skills: all }, null, 2) + '\n',
+      );
+    }
+    console.log(`本机能派 ${all.length} 个 skill：\n`);
+    for (const s of all) console.log(`  ${s.name.padEnd(34)} ${truncate(s.description, 70)}`);
+    console.log('\n来源目录：');
+    for (const r of roots) if (fs.existsSync(r)) console.log(`  ${r}`);
   },
 
   help() {
-    console.log(`翻译翻译 —— 把大白话翻译成精品提示词
+    console.log(`翻译翻译 —— 听懂人话，把活派给最合适的 skill 或提示词
 
-  fanyi match <需求...> [--top 8] [--json]   检索（可传多个中/英关键词）
-  fanyi show <id> [--json]                   看完整提示词
-  fanyi forge <id> [--phrase "写周报"]        把翻出来的一条铸成你自己的 skill
+  fanyi route <需求>  [--top 6] [--json]    先派 skill，没有再翻提示词
+  fanyi skills [--json]                     本机能派哪些 skill
+  fanyi match <需求...> [--top 8] [--json]  只翻提示词库（可传中/英关键词）
+  fanyi show <id> [--json]                  看完整提示词
   fanyi list [--source x] [--tag y] [--limit] 浏览
-  fanyi stats                                库统计
-  fanyi doctor                               安装自检（Node 版本、数据、检索）`);
+  fanyi stats                               库统计
+  fanyi doctor                              安装自检（Node、数据、检索、skill 发现）`);
   },
 };
 
