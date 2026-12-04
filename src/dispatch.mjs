@@ -1,7 +1,9 @@
-// 甯堢埛鐨勫伐浣滐細鍚噦涓€鍙ヤ汉璇濓紝鍐冲畾璇ユ妸娲绘淳缁欒皝銆?//
-// 绗竴椤轰綅鏄湰鏈哄凡瑁呯殑鎶€鑳解€斺€斿畠浠甫鐫€鑷繁鐨勬祦绋嬪拰宸ュ叿锛屽笀鐖峰彧璐熻矗鎸戜汉锛?// 涓嶆浛浜哄共娲汇€傛寫涓嶅嚭鏉ユ墠鍥炶惤鍒版彁绀鸿瘝搴擄紝鎷夸竴鏉℃ā鏉跨粰妯″瀷鐓х潃璇淬€?
+// 师爷的活儿：听懂一句人话，决定该把活派给谁。
+// 第一顺位是本机已装的技能——它们带着自己的流程和工具，师爷只负责挑人；
+// 挑不出来才回落到提示词，拿一条模板给模型照着写。
 import { BM25, expandQuery, search } from './search.mjs';
 import { tokenize, hasCJK } from './tokenize.mjs';
+import { LEXICON } from './lexicon.mjs';
 
 const NAME_REPEAT = 1;
 const IDF_CAP = 6;
@@ -33,6 +35,12 @@ const MEDIUM_WORDS = {
   other: /./,
 };
 const PROMPT_MIN_COVERAGE = 0.45;
+
+// "剪" is the whole request in "我想剪个口播视频", but a single Chinese character
+// never survives bigram tokenization. Treat these action verbs as if the user had
+// typed their English intent: they raise the bar for everyone (denominator) and
+// only skills that actually say edit/cut/dub get the credit.
+const ACTION_KEYS = ['剪', '剪辑', '剪掉', '配', '画', '拍'];
 
 /** One BM25 index over skill name + description. ~100 skills, milliseconds. */
 export function indexSkills(skills) {
@@ -71,6 +79,18 @@ export function rankSkills(index, text, { top = 6 } = {}) {
   const expandedText = expandQuery(String(text)).text;
   const raw = index.scoreQuery(expandedText);
   const { terms, mass } = queryTerms(index, String(text));
+  let totalMass = mass;
+  for (const key of ACTION_KEYS) {
+    if (!String(text).includes(key)) continue;
+    for (const en of LEXICON[key] || []) {
+      for (const term of tokenize(en)) {
+        if (terms.has(term) || !index.postings.has(term)) continue;
+        const idf = Math.min(index.idfOf(term), IDF_CAP);
+        terms.set(term, idf);
+        totalMass += idf;
+      }
+    }
+  }
   const expandedTerms = new Set(tokenize(expandedText));
   let max = 0;
   for (let i = 0; i < raw.length; i++) if (raw[i] > max) max = raw[i];
@@ -104,7 +124,7 @@ export function rankSkills(index, text, { top = 6 } = {}) {
       hit += idf;
       why.push(term);
     }
-    const coverage = mass > 0 ? hit / mass : 0;
+    const coverage = totalMass > 0 ? Math.min(1, hit / totalMass) : 0;
     const words = doc.name.toLowerCase().replace(/[-_]/g, ' ').split(/\s+/).filter(Boolean);
     const nameHit = flat.includes(doc.name.toLowerCase().replace(/[-_]/g, ' ')) || (words.length > 1 && words.every((w) => flat.includes(w)));
     const keyHit = keyTerm ? set.has(keyTerm) : false;

@@ -5,30 +5,33 @@
 - 主路径是**调度已装的 skill**，用 `node scripts/skilltest.mjs` 复现（22 条人话）。
 - 兜底是提示词库，用 `node scripts/eval.mjs` 复现。
 
-## 调度：派得出去的（本机 142 个 skill，21/22）
+## 调度：派得出去的（本机 142 个 skill，22/22）
 
 | 你说的话 | 派给 |
 | --- | --- |
-| 月光族怎么存钱，帮我理理财 | `money-coach` (0.77) |
-| 剪个口播视频，把口癖和停顿去掉 | `chatcut-talking-head-guide` (0.76) |
-| 做个软件产品宣传片 | `chatcut-app-promo-guide` (0.95) |
-| 帮我起几个小红书爆款标题 | `dbs-xhs-title` (0.95) |
-| 这条文案有没有违规风险 | `dbs-content-risk-check` (0.95) |
-| 把这段话改得像人说的 | `dbs-speak-human` (0.84) |
+| 月光族怎么存钱，帮我理理财 | `money-coach` (1.00) |
+| 剪个口播视频，把口癖和停顿去掉 | `chatcut-talking-head-guide` (1.00) |
+| 我想剪个口播视频 | `chatcut-talking-head-guide` (0.97) |
+| 帮我把这段口播的废话剪掉 | `chatcut-talking-head-guide` (0.98) |
+| 做个软件产品宣传片 | `chatcut-app-promo-guide` (1.00) |
+| 帮我起几个小红书爆款标题 | `dbs-xhs-title` (0.79) |
+| 这条文案有没有违规风险 | `dbs-content-risk-check` (0.75) |
+| 把这段话改得像人说的 | `dbs-speak-human` (1.00) |
 | 这段话说得太书面了，帮我改口语一点 | `dbs-speak-human` (0.99) |
-| 把视频里的人换成英文配音 | `chatcut-video-translation` (0.95) |
-| 诊断一下我的商业模式 | `dbs-diagnosis` (0.77) |
-| 零基础怎么系统学一个课题 | `dbs-learning` (0.85) |
-| 给我做张产品海报 | `chatcut-image-gen` (0.95) |
+| 把视频里的人换成英文配音 | `chatcut-video-translation` (0.68) |
+| 视频配个音，用温柔一点的声音 | `chatcut-voice` (0.97) |
+| 诊断一下我的商业模式 | `dbs-diagnosis` (1.00) |
+| 零基础怎么系统学一个课题 | `dbs-learning` (0.92) |
+| 给我做张产品海报 | `chatcut-image-gen` (0.66) |
 
-## 调度：派错 / 派不出去的
+## 调度：不该派的（都正确回避）
 
-| 你说的话 | 现状 | 原因 |
+| 你说的话 | 结果 | 原因 |
 | --- | --- | --- |
-| 视频配个音，用温柔一点的声音 | 派给 `video-shotcraft`，应为 `chatcut-voice` | 「视频+声音」词面压过「配音」，媒介降权也救不回来 |
 | 明天北京天气怎么样 | none | 本机没有天气类 skill，正确 |
 | 帮我订个会议室 | none | 没有对应 skill；提示词库也不该管这个 |
 | 推荐几本讲历史的书 | none（兜底会翻出 Historian 角色扮演） | 该直接答，不该套提示词 |
+| 帮我翻译这段英文 | none | 装的是视频翻译 skill，用户没说视频，媒介降权生效 |
 
 ## 提示词兜底：翻得出来的（前 3 条里有一条真正对口的）
 
