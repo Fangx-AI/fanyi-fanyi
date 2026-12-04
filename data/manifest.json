@@ -1,0 +1,39 @@
+{
+  "name": "翻译翻译",
+  "version": "0.1.0",
+  "builtAt": "2026-12-04T02:44:44.709Z",
+  "total": 3199,
+  "perSource": {
+    "aishort": 234,
+    "prompts.chat": 2965
+  },
+  "dropped": {
+    "blocked": 30,
+    "too-short": 124,
+    "duplicate": 11,
+    "too-long": 175
+  },
+  "languages": {
+    "zh": 234,
+    "en": 2965
+  },
+  "genres": {
+    "text": 2795,
+    "image": 312,
+    "video": 92
+  },
+  "avgPromptChars": 1944,
+  "avgTokens": 123,
+  "sources": {
+    "prompts.chat": {
+      "label": "prompts.chat (Awesome ChatGPT Prompts)",
+      "repo": "https://github.com/f/prompts.chat",
+      "license": "CC0-1.0"
+    },
+    "aishort": {
+      "label": "AI Short (ChatGPT-Shortcut)",
+      "repo": "https://github.com/rockbenben/ChatGPT-Shortcut",
+      "license": "MIT"
+    }
+  }
+}

@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/**
+ * 翻译翻译 CLI —— 师爷从库里翻出一条最像的提示词。
+ *
+ *   node bin/fanyi.mjs match "帮我写个周报" "weekly report" --top 8 --json
+ *   node bin/fanyi.mjs show as-0231
+ *   node bin/fanyi.mjs list --source aishort --limit 20
+ *   node bin/fanyi.mjs stats
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BM25, search } from '../src/search.mjs';
+import { hydrate } from '../src/doc.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = path.join(ROOT, 'data');
+
+const args = process.argv.slice(2);
+const flags = {};
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a.startsWith('--')) {
+    const key = a.slice(2);
+    const next = args[i + 1];
+    if (next && !next.startsWith('--')) { flags[key] = next; i++; }
+    else flags[key] = true;
+  } else positional.push(a);
+}
+
+const cmd = positional.shift();
+
+function loadCorpus() {
+  const file = path.join(DATA, 'prompts.jsonl');
+  if (!fs.existsSync(file)) {
+    console.error('找不到 data/prompts.jsonl，先运行 npm run build');
+    process.exit(1);
+  }
+  const docs = fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => hydrate(JSON.parse(line)));
+  return { docs, index: new BM25(docs) };
+}
+
+function manifest() {
+  return JSON.parse(fs.readFileSync(path.join(DATA, 'manifest.json'), 'utf8'));
+}
+
+function printMatchJSON(queries, results, weak) {
+  const expanded = [...new Set(results.flatMap((r) => r.expanded))];
+  const slim = results.map(({ expanded: _e, ...rest }) => rest);
+  process.stdout.write(JSON.stringify({ ok: true, queries, expanded, weak, count: slim.length, results: slim }, null, 2) + '\n');
+}
+
+function truncate(s, n) {
+  if (!s) return '';
+  s = s.replace(/\s+/g, ' ').trim();
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+
+const COMMANDS = {
+  match() {
+    const queries = positional.slice();
+    if (!queries.length) {
+      console.error('用法: fanyi match "你把需求说人话" ["english keywords" ...] [--top 8] [--json]');
+      process.exit(1);
+    }
+    const top = Number(flags.top) || 8;
+    const { index } = loadCorpus();
+    const results = search(index, queries, { top });
+    const best = results[0]?.coverage ?? 0;
+    const weak = best < 0.3;
+
+    if (flags.json) return printMatchJSON(queries, results, weak);
+
+    if (!results.length) {
+      console.log('师爷翻了半天，一条像的都没有。');
+      return;
+    }
+    console.log(`师爷翻了翻，翻出 ${results.length} 条：\n`);
+    results.forEach((r, n) => {
+      const zh = r.titleAlt ? `${r.title} / ${r.titleAlt}` : r.title;
+      console.log(`  ${String(n + 1).padStart(2)}. ${truncate(zh, 42)}  [${r.id}]  ${r.score.toFixed(2)} (覆盖 ${r.coverage})  ${r.source}`);
+      if (r.desc) console.log(`      ${truncate(r.desc, 90)}`);
+      if (r.why.length) console.log(`      命中: ${r.why.join(', ')}`);
+      console.log('');
+    });
+    if (weak) console.log('⚠️ 匹配度不高，别硬套——先跟用户确认到底想干什么。');
+    console.log(`看全文: node bin/fanyi.mjs show <id>`);
+  },
+
+  show() {
+    const id = positional[0];
+    if (!id) {
+      console.error('用法: fanyi show <id>');
+      process.exit(1);
+    }
+    const { docs } = loadCorpus();
+    const doc = docs.find((d) => d.id === id) || docs.find((d) => d.id.endsWith(id));
+    if (!doc) {
+      console.error(`没有这个 id: ${id}`);
+      process.exit(1);
+    }
+    if (flags.json) {
+      const { tokens, ...rest } = doc;
+      return process.stdout.write(JSON.stringify(rest, null, 2) + '\n');
+    }
+    console.log(`《${doc.title}》${doc.titleAlt ? ' / ' + doc.titleAlt : ''}`);
+    console.log(`id: ${doc.id} · 来源: ${doc.source} · 语种: ${doc.lang} · 质量: ${doc.quality}`);
+    if (doc.desc) console.log(`说明: ${doc.desc}`);
+    if (doc.tags?.length) console.log(`标签: ${doc.tags.join(', ')}`);
+    console.log(`原文: ${doc.url}`);
+    console.log('---');
+    console.log(doc.prompt);
+  },
+
+  list() {
+    const { docs } = loadCorpus();
+    let rows = docs;
+    if (flags.source) rows = rows.filter((d) => d.source === flags.source);
+    if (flags.tag) rows = rows.filter((d) => d.tags.includes(flags.tag));
+    const limit = Number(flags.limit) || 40;
+    if (flags.json) return process.stdout.write(JSON.stringify(rows.slice(0, limit), null, 2) + '\n');
+    console.log(`${rows.length} 条（显示前 ${Math.min(limit, rows.length)}）`);
+    for (const d of rows.slice(0, limit)) {
+      console.log(`  [${d.id}] ${truncate(d.title, 40)}${d.titleAlt ? ' / ' + truncate(d.titleAlt, 30) : ''} (${d.source})`);
+    }
+  },
+
+  stats() {
+    const m = manifest();
+    console.log(`翻译翻译 v${m.version} · 构建于 ${m.builtAt}`);
+    console.log(`共 ${m.total} 条提示词`);
+    for (const [k, v] of Object.entries(m.perSource)) console.log(`  ${m.sources[k]?.label || k}: ${v}`);
+    console.log(`语种: ${JSON.stringify(m.languages)}`);
+    console.log(`平均 ${m.avgPromptChars} 字符 / ${m.avgTokens} tokens`);
+    console.log(`丢弃: ${JSON.stringify(m.dropped)}`);
+  },
+
+  help() {
+    console.log(`翻译翻译 —— 把大白话翻译成精品提示词
+
+  fanyi match <需求...> [--top 8] [--json]   检索（可传多个中/英关键词）
+  fanyi show <id> [--json]                   看完整提示词
+  fanyi list [--source x] [--tag y] [--limit] 浏览
+  fanyi stats                                库统计`);
+  },
+};
+
+if (!cmd || !COMMANDS[cmd]) {
+  COMMANDS.help();
+  process.exit(cmd ? 1 : 0);
+}
+COMMANDS[cmd]();

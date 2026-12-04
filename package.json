@@ -1,0 +1,19 @@
+{
+  "name": "fanyi-fanyi",
+  "version": "0.1.0",
+  "description": "翻译翻译 —— 你说人话，师爷把精品提示词翻出来",
+  "type": "module",
+  "bin": {
+    "fanyi": "bin/fanyi.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "build:refresh": "node src/build.mjs --refresh",
+    "test": "node scripts/selftest.mjs"
+  },
+  "license": "MIT",
+  "keywords": ["prompt", "prompts", "agent-skill", "claude-code", "chatgpt"]
+}
