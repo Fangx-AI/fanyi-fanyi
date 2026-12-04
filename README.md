@@ -82,6 +82,29 @@ Please begin by editing the following text: [工作内容]
 **本周完成**：……
 ````
 
+## 翻出来之后：当场用，或者铸成你自己的 skill
+
+一次性的需求，翻出来当场执行就完了。但有些提示词你会反复用——那就让它变成你自己的 skill：
+
+```text
+你：翻译翻译，帮我写个周报
+
+（师爷翻出《周报生成器》并照它写完了）
+
+你：以后我只要说「写周报」，就走这套
+
+师爷铸好了：~/.dsh/skills/fanyi-as-0210/SKILL.md
+以后直接说「写周报」就行。
+```
+
+一条命令，任何一条提示词都能变成你私人的 skill，触发词你自己定：
+
+```bash
+node bin/fanyi.mjs forge as-0210 --phrase "写周报,周报"
+```
+
+所以「翻译翻译」翻出来的东西有两种形态：**一段提示词**（当场用），或者**一个 skill**（装上，以后一直用）。这也是它和「提示词库」最大的区别——你不用再去复制粘贴。
+
 ## 它怎么翻的
 
 1. **听懂**：把你的话拆成 2–4 条查询——原话、中文关键词、英文任务词。库里的提示词九成是英文，中文原话直接搜是搜不到的，英文关键词是召回的关键。
@@ -131,6 +154,7 @@ npm test               # 自检：10 条该翻对的 + 1 条不该翻错的
 node scripts/eval.mjs  # 22 条中文意图的检索评测
 node bin/fanyi.mjs doctor   # 装上先跑这个：版本、数据、检索三件事
 node bin/fanyi.mjs match "帮我写个周报" "weekly report" --json
+node bin/fanyi.mjs forge as-0210 --phrase "写周报" --dry   # 预览铸出来的 skill
 ```
 
 目录：

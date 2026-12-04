@@ -8,6 +8,7 @@
  *   node bin/fanyi.mjs stats
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BM25, search } from '../src/search.mjs';
@@ -47,6 +48,15 @@ function loadCorpus() {
 
 function manifest() {
   return JSON.parse(fs.readFileSync(path.join(DATA, 'manifest.json'), 'utf8'));
+}
+
+/** 默认铸到哪个 skills 目录：有 .dsh 就 dsh，只有 .claude 就 claude。 */
+function defaultSkillsDir() {
+  const home = os.homedir();
+  const dsh = path.join(home, '.dsh', 'skills');
+  const claude = path.join(home, '.claude', 'skills');
+  if (fs.existsSync(claude) && !fs.existsSync(dsh)) return claude;
+  return dsh;
 }
 
 function printMatchJSON(queries, results, weak) {
@@ -173,11 +183,82 @@ const COMMANDS = {
     console.log(`  数据: ${dataFile}`);
   },
 
+  forge() {
+    const id = flags.id ? String(flags.id) : positional[0];
+    if (!id) {
+      console.error('用法: fanyi forge <id> [--phrase "写周报,周报"] [--name weekly-report] [--dir 目录] [--force] [--dry]');
+      process.exit(1);
+    }
+    const { docs } = loadCorpus();
+    const doc = docs.find((d) => d.id === id) || docs.find((d) => d.id.endsWith(id));
+    if (!doc) {
+      console.error(`没有这个 id: ${id}`);
+      process.exit(1);
+    }
+
+    const phrases = String(flags.phrase || doc.title)
+      .split(/[,，、|]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const name = flags.name || `fanyi-${doc.id}`;
+    const dir = path.resolve(String(flags.dir || defaultSkillsDir()));
+    const target = path.join(dir, name);
+
+    const desc = `用户说「${phrases.join('」「')}」或提出类似需求时使用。这条来自翻译翻译库《${doc.title}》，按固定提示词把用户的材料整理成可直接用的结果。`;
+    const md = `---
+name: ${name}
+description: ${desc.replace(/\n/g, ' ')}
+---
+
+# ${doc.title}
+
+## 什么时候用
+
+用户说「${phrases.join('」「')}」，或提出同类需求时。
+
+${doc.desc ? `${doc.desc}\n\n` : ''}## 怎么干
+
+1. 缺的关键信息一次只问一个，别追着问三四个。
+2. 下面这段提示词是主体，**原文照用**，不要改写规则、不要另起一套：
+
+\`\`\`\`text
+${doc.prompt}
+\`\`\`\`
+
+3. 提示词里的占位符（如 \`[输入内容]\`、\`{{topic}}\`）用用户给的信息填。用户没给的部分，问，或者留空并说明。
+4. 输出用中文，格式按提示词里要求的来。
+
+## 出处
+
+- 翻译翻译库 \`${doc.id}\` ·《${doc.title}》· 来源 \`${doc.source}\`
+- 上游：${doc.url}
+- 许可：${doc.license || '见上游'}
+- 重新铸：\`node bin/fanyi.mjs forge ${doc.id} --force\`
+`;
+
+    if (flags.dry) return process.stdout.write(md);
+
+    if (fs.existsSync(target) && !flags.force) {
+      console.error(`${target} 已经存在，加 --force 覆盖`);
+      process.exit(1);
+    }
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'SKILL.md'), md, 'utf8');
+    fs.writeFileSync(
+      path.join(target, 'fanyi.json'),
+      JSON.stringify({ id: doc.id, title: doc.title, source: doc.source, url: doc.url, license: doc.license, phrases, forgedAt: new Date().toISOString() }, null, 2) + '\n',
+      'utf8',
+    );
+    console.log(`师爷铸好了：${path.join(target, 'SKILL.md')}`);
+    console.log(`以后直接说「${phrases[0]}」就行。`);
+  },
+
   help() {
     console.log(`翻译翻译 —— 把大白话翻译成精品提示词
 
   fanyi match <需求...> [--top 8] [--json]   检索（可传多个中/英关键词）
   fanyi show <id> [--json]                   看完整提示词
+  fanyi forge <id> [--phrase "写周报"]        把翻出来的一条铸成你自己的 skill
   fanyi list [--source x] [--tag y] [--limit] 浏览
   fanyi stats                                库统计
   fanyi doctor                               安装自检（Node 版本、数据、检索）`);

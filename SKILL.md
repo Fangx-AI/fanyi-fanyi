@@ -127,6 +127,20 @@ node bin/fanyi.mjs show <id> --json
 - 回答时**真的按提示词的规则来**（角色、步骤、输出格式），不然这个 skill 就没有意义。
 - 别把库里其他候选也列出来，除非用户问「还有别的吗」。
 
+## 第五步（可选）：把这套翻成他自己的 skill
+
+用户说完之后又补一句「以后都用这个」「存成技能」「以后我说 XX 就走这套」时，别再检索一遍——直接把刚才用过的 id 铸成 skill：
+
+```bash
+node bin/fanyi.mjs forge <id> --phrase "写周报,周报" --dry     # 先看一遍
+node bin/fanyi.mjs forge <id> --phrase "写周报,周报"           # 落盘
+```
+
+- 默认铸到 `~/.dsh/skills/<name>`（没有 `.dsh` 就 `~/.claude/skills`），`--dir` 可改，`--name` 可改目录名。
+- `--phrase` 是他的触发词，逗号分隔；不给就用提示词标题。
+- 铸完告诉他三件事：装在哪、以后说什么就触发、改触发词就改 SKILL.md 里的 description。
+- 这条路径和「当场用」是一回事：**人话 → 提示词 → 提示词 → 可以固化成 skill**。别把它说成别的功能。
+
 ## 什么时候不要用库
 
 - 提示词是角色扮演（「Act as a travel guide」）而用户要的是具体答案 → 直接答，别演。
