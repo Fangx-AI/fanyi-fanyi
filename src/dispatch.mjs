@@ -4,6 +4,7 @@
 import { BM25, expandQuery, search } from './search.mjs';
 import { tokenize, hasCJK } from './tokenize.mjs';
 import { LEXICON } from './lexicon.mjs';
+import { reputationOf, reputationBonus } from './reputation.mjs';
 
 const NAME_REPEAT = 1;
 const IDF_CAP = 6;
@@ -148,10 +149,16 @@ export function rankSkills(index, text, { top = 6 } = {}) {
     // A one-word request can't justify a skill on its own — unless the glossary
     // backed it up with real intent words (口播 → talking head, voiceover).
     if (terms.size <= 1 && !nameHit && inferred === 0) confidence = Math.min(confidence, 0.45);
+    // Provenance and install breadth break near-ties (ChatCut 官方包 vs 某人的私藏),
+    // but never outweigh a description that doesn't fit the ask.
+    const rep = reputationOf(doc.name);
+    confidence += reputationBonus(rep, doc.installs || 1);
     out.push({
       name: doc.name,
       description: doc.description,
       dir: doc.dir,
+      installs: doc.installs || 1,
+      reputation: rep.because,
       score: Math.round(raw[i] * 1000) / 1000,
       coverage: Math.round(coverage * 100) / 100,
       confidence: Math.round(Math.min(1, confidence) * 100) / 100,
@@ -188,7 +195,7 @@ export function route(text, { skillIndex, promptIndex, top = 6, self = 'fanyi' }
     : [];
   const best = skills[0];
 
-  if (best && best.confidence >= SKILL_MIN) {
+  if (best && best.confidence > SKILL_MIN) {
     return {
       kind: 'skill',
       confidence: best.confidence,

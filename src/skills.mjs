@@ -78,7 +78,22 @@ export function discoverSkills({ roots = skillRoots(), extra = [] } = {}) {
   // name doesn't always match the directory (chatcut-video-translation ships as
   // `video-translation`). Keying on both keeps one copy — the first root wins.
   const seenDirs = new Set();
-  for (const root of [...roots, ...extra]) {
+  const all = [...roots, ...extra];
+  // How many agents ship the same skill — the only "热度" signal that is
+  // actually observable on this machine.
+  const installed = new Map();
+  for (const root of all) {
+    if (!fs.existsSync(root)) continue;
+    try {
+      for (const e of fs.readdirSync(root, { withFileTypes: true })) {
+        if (!e.isDirectory()) continue;
+        installed.set(e.name, (installed.get(e.name) || 0) + 1);
+      }
+    } catch {
+      /* unreadable root: skip */
+    }
+  }
+  for (const root of all) {
     if (!fs.existsSync(root)) continue;
     let entries;
     try {
@@ -92,7 +107,7 @@ export function discoverSkills({ roots = skillRoots(), extra = [] } = {}) {
       const skill = readSkill(path.join(root, entry.name));
       if (!skill || seen.has(skill.name)) continue;
       seenDirs.add(entry.name);
-      seen.set(skill.name, skill);
+      seen.set(skill.name, { ...skill, installs: installed.get(entry.name) || 1 });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));

@@ -161,6 +161,9 @@ export function search(index, queries, { top = 8, minScore = 0 } = {}) {
     // Image/video prompt packs share a lot of vocabulary with everything else;
     // unless the ask is visual, they crowd out the actual answer.
     if (doc.genre === 'image' || doc.genre === 'video') total *= visual ? 1.1 : 0.3;
+    // ai-short's own ordering weight: prompts people actually kept using.
+    // log-scaled so a 1000-weight card can't outrank a better subject match.
+    total *= 1 + 0.12 * Math.log10(1 + Math.max(0, doc.popularity || 0));
     out.push({ i, doc, score: total, coverage });
   }
 
