@@ -2,10 +2,10 @@
 
 这份文件记录「翻译翻译现在能派出去什么、翻不出什么」。
 
-- 主路径是**调度已装的 skill**，用 `node scripts/skilltest.mjs` 复现（21 条人话）。
+- 主路径是**调度已装的 skill**，用 `node scripts/skilltest.mjs` 复现（22 条人话）。
 - 兜底是提示词库，用 `node scripts/eval.mjs` 复现。
 
-## 调度：派得出去的（本机 142 个 skill，20/21）
+## 调度：派得出去的（本机 142 个 skill，21/22）
 
 | 你说的话 | 派给 |
 | --- | --- |
@@ -14,7 +14,8 @@
 | 做个软件产品宣传片 | `chatcut-app-promo-guide` (0.95) |
 | 帮我起几个小红书爆款标题 | `dbs-xhs-title` (0.95) |
 | 这条文案有没有违规风险 | `dbs-content-risk-check` (0.95) |
-| 把这段话改得像人说的 | `dbs-speak-human` (0.95) |
+| 把这段话改得像人说的 | `dbs-speak-human` (0.84) |
+| 这段话说得太书面了，帮我改口语一点 | `dbs-speak-human` (0.99) |
 | 把视频里的人换成英文配音 | `chatcut-video-translation` (0.95) |
 | 诊断一下我的商业模式 | `dbs-diagnosis` (0.77) |
 | 零基础怎么系统学一个课题 | `dbs-learning` (0.85) |

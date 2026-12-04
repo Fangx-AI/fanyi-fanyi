@@ -62,6 +62,13 @@ export const LEXICON = {
   配个音: ['voice', 'tts', 'voiceover'],
   旁白: ['voiceover', 'narration'],
   声音: ['voice'],
+  // Chinese→Chinese on purpose: the human-tone skills describe themselves with
+  // 口语/书面腔, not with an English word, so an English expansion can't reach them.
+  像人说的: ['口语', '书面腔', '人话'],
+  像真人: ['口语', '书面腔', '人话'],
+  说人话: ['口语', '书面腔', '人话'],
+  人味: ['口语', '书面腔'],
+  口语化: ['口语', '书面腔'],
   存钱: ['money', 'savings', 'budget'],
   攒钱: ['money', 'savings', 'budget'],
   省钱: ['money', 'savings', 'budget'],

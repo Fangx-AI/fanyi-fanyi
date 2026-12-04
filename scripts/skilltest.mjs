@@ -13,6 +13,7 @@ const CASES = [
   ['做个软件产品宣传片', 'chatcut-app-promo-guide'],
   ['这条文案发出去有没有违规风险', 'dbs-content-risk-check'],
   ['把这段话改得像人说的，别那么 AI', 'dbs-speak-human'],
+  ['这段话说得太书面了，帮我改口语一点', 'dbs-speak-human'],
   ['把视频里的人换成英文配音', 'chatcut-video-translation'],
   ['诊断一下我的商业模式', 'dbs-diagnosis'],
   ['零基础怎么系统地学一个课题', 'dbs-learning'],

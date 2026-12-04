@@ -136,7 +136,7 @@ bash install.sh --claude   # Claude Code
 
 ```bash
 npm test                    # 自检：提示词检索 + 调度断言
-node scripts/skilltest.mjs  # 21 条人话的调度评测（当前 20/21）
+node scripts/skilltest.mjs  # 22 条人话的调度评测（当前 21/22）
 node scripts/eval.mjs       # 22 条中文意图的提示词检索评测
 node bin/fanyi.mjs route "剪个口播视频" --json
 node bin/fanyi.mjs skills                    # 看它扫到了哪些 skill、从哪扫的
