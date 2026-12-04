@@ -57,7 +57,13 @@ description: 翻译翻译。用户说「翻译翻译」并跟上一句大白话�
 
 ## 第二步：检索
 
-在本 skill 所在目录下运行（Node ≥ 18）：
+在本 skill 所在目录下运行（Node ≥ 18）。如果当前目录不在 skill 目录里，先定位一下：
+
+```bash
+ls ~/.dsh/skills/fanyi/bin/fanyi.mjs 2>/dev/null || ls ~/.claude/skills/fanyi/bin/fanyi.mjs 2>/dev/null
+```
+
+Windows 上路径是 `%USERPROFILE%\.dsh\skills\fanyi` 或 `%USERPROFILE%\.claude\skills\fanyi`。找到后把下面的 `node bin/fanyi.mjs` 换成绝对路径调用即可。
 
 ```bash
 node bin/fanyi.mjs match "<原话>" "<中文关键词>" "<english keywords>" --json --top 8

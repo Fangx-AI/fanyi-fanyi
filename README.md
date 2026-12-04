@@ -26,9 +26,26 @@
 
 ```bash
 git clone https://github.com/Fangx-AI/fanyi-fanyi.git
+cd fanyi-fanyi
 ```
 
-然后把整个目录放进你的 agent 的 skills 目录：
+然后一条命令装进你的 agent 的技能目录（装完自动跑自检）：
+
+**Windows**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1             # DeepSeek Harness
+powershell -ExecutionPolicy Bypass -File install.ps1 -Claude     # Claude Code
+```
+
+**macOS / Linux**
+
+```bash
+bash install.sh            # DeepSeek Harness
+bash install.sh --claude   # Claude Code
+```
+
+不想用脚本就手动复制整个目录到：
 
 | Agent | 放这里 |
 | --- | --- |
@@ -36,7 +53,7 @@ git clone https://github.com/Fangx-AI/fanyi-fanyi.git
 | Claude Code | `~/.claude/skills/fanyi` |
 | 其他支持 Agent Skills 的 | `<skills 目录>/fanyi` |
 
-Windows 用 `xcopy /E /I fanyi-fanyi %USERPROFILE%\.dsh\skills\fanyi`，或直接复制文件夹。
+装完不确定好没好，跑一下 `node bin/fanyi.mjs doctor`，它会告诉你 Node 版本、数据在不在、检索通不通。
 
 ## 一次对话长什么样
 
