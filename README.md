@@ -25,7 +25,7 @@
 需要 Node.js ≥ 18，无其他依赖。
 
 ```bash
-git clone https://github.com/<your-name>/fanyi-fanyi.git
+git clone https://github.com/Fangx-AI/fanyi-fanyi.git
 ```
 
 然后把整个目录放进你的 agent 的 skills 目录：
@@ -72,6 +72,18 @@ Please begin by editing the following text: [工作内容]
 3. **判断像不像**：每条结果带 `coverage`（查询里的关键概念被覆盖了多少）和命中的具体词。`coverage < 0.3` 时工具自己会喊「匹配度不高」。
 4. **不硬套**：判断权在 agent 手上——领域不对、任务不对，就当没翻到，老实说「师爷没翻到」，而不是塞一条勉强的提示词。**错误提示词比没有提示词更坏。**
 
+## 和别的提示词库不一样
+
+提示词库不缺，缺的是「不用自己逛」：
+
+| 你已经见过的 | 它解决的问题 | 缺的那一环 |
+| --- | --- | --- |
+| prompts.chat、AI Short、各种 awesome-prompts | 收集提示词 | 用户得自己翻几千条、自己判断哪条合用 |
+| neuro-skill、skill-router 这类路由器 | 帮 agent 选该加载哪个 skill | 选的是 skill，不是「这次该用哪段提示词」 |
+| MCP 提示词服务（如 skills-server） | 给开发者接提示词库 | 要写配置、要懂 MCP，普通用户摸不到 |
+
+翻译翻译只做一件事：**用户说人话 → 翻出一条提示词 → 摆出来 → 照着干**。不要求用户学提示词，也不要求他逛库。
+
 ## 数据
 
 | 来源 | 条数 | 许可 |
@@ -98,7 +110,9 @@ Please begin by editing the following text: [工作内容]
 ```bash
 npm run build          # 拉数据、清洗、生成 data/prompts.jsonl
 npm run build:refresh  # 忽略缓存重新下载
+npm test               # 自检：10 条该翻对的 + 1 条不该翻错的
 node scripts/eval.mjs  # 22 条中文意图的检索评测
+node bin/fanyi.mjs doctor   # 装上先跑这个：版本、数据、检索三件事
 node bin/fanyi.mjs match "帮我写个周报" "weekly report" --json
 ```
 
@@ -106,7 +120,7 @@ node bin/fanyi.mjs match "帮我写个周报" "weekly report" --json
 
 ```
 SKILL.md              给 agent 看的说明书（触发词、流程、判断标准）
-bin/fanyi.mjs         CLI：match / show / list / stats
+bin/fanyi.mjs         CLI：match / show / list / stats / doctor
 src/                  分词、BM25 检索、质量闸门、数据源、构建
 data/prompts.jsonl    成品数据（7.1 MB，一行一条）
 scripts/eval.mjs      检索评测

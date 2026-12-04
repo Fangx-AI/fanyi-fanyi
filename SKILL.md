@@ -26,6 +26,35 @@ description: 翻译翻译。用户说「翻译翻译」并跟上一句大白话�
 
 英文关键词要写成**任务名**而不是逐字翻译：`写周报` → `weekly report writing`，`合同有没有坑` → `contract review risks`。
 
+拿不准英文怎么写的，先查这张表（库里 90% 是英文条目，翻错词就搜不到）：
+
+| 用户这么说 | 英文查询词 |
+| --- | --- |
+| 周报、日报、汇报 | `weekly report` `status update` |
+| 简历、求职、找工作 | `resume` `cv` `job interview` |
+| 辞职、离职 | `resignation letter` |
+| 加薪、谈薪 | `salary negotiation` `raise` |
+| 合同、协议、条款 | `contract review` `legal agreement` |
+| 邮件、回复、催进度 | `email` `follow up` |
+| 论文、开题、文献 | `thesis` `academic writing` `literature review` |
+| 润色、改写、降重 | `rewrite` `paraphrase` `polish` |
+| 翻译 | `translation` `translate to english` |
+| PPT、汇报页 | `presentation slides` `pitch deck` |
+| 小红书、公众号、爆款 | `xiaohongshu` `social media copy` `viral post` |
+| 文案、广告、slogan | `copywriting` `advertising` |
+| 报错、跑不起来 | `debug` `error fix` `troubleshoot` |
+| 正则、SQL、Excel 公式 | `regex` `sql query` `excel formula` |
+| 面试、答辩 | `interview prep` `pitch` |
+| 讲清楚、解释概念 | `explain like i'm 5` `teach` |
+| 考前突击、学习计划 | `study plan` `exam prep` |
+| 健身、减肥、食谱 | `workout plan` `diet plan` |
+| 亲密关系、吵架、沟通 | `relationship advice` `conflict` |
+| 心情差、焦虑 | `mental health` `therapy` |
+| 写小说、人物设定 | `story writing` `character` |
+| 生日、祝福、贺词 | `birthday message` `blessing` |
+
+表里没有的，就用你最直接的英文任务名（一般是「动词 + 对象」），再补一条同义词。
+
 ## 第二步：检索
 
 在本 skill 所在目录下运行（Node ≥ 18）：
@@ -103,4 +132,5 @@ node bin/fanyi.mjs show <id> --json
 - 数据：`data/prompts.jsonl`（每条含 id、标题、说明、原文、出处、许可证），`data/manifest.json`（构建信息）。
 - 重建：`npm run build`（需要联网拉上游）；`npm run build:refresh` 强制重新下载。
 - 统计：`node bin/fanyi.mjs stats`。
+- 装上先自检：`node bin/fanyi.mjs doctor`（查 Node 版本、数据文件、检索是否正常，出问题会直接说哪坏了）。
 - 这个库是只读的。用户想加提示词时，告诉他去仓库提 PR，不要就地改 `data/`。

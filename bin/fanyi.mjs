@@ -140,13 +140,47 @@ const COMMANDS = {
     console.log(`丢弃: ${JSON.stringify(m.dropped)}`);
   },
 
+  doctor() {
+    const problems = [];
+    const major = Number(process.versions.node.split('.')[0]);
+    if (major < 18) problems.push(`Node ${process.versions.node} 太老，需要 ≥ 18`);
+
+    const dataFile = path.join(ROOT, 'data/prompts.jsonl');
+    if (!fs.existsSync(dataFile)) problems.push('data/prompts.jsonl 不存在，跑 npm run build');
+
+    let total = 0;
+    if (!problems.length) {
+      const m = manifest();
+      total = m.total;
+      if (total < 500) problems.push(`只加载到 ${total} 条，数据可能不完整`);
+    }
+
+    let sample = '';
+    if (!problems.length) {
+      const { index } = loadCorpus();
+      const hit = search(index, ['帮我写个周报', 'weekly report'], { top: 1 })[0];
+      if (!hit) problems.push('检索自检失败：周报都翻不出来');
+      else sample = `自检通过：《${hit.title}》 coverage ${hit.coverage}`;
+    }
+
+    if (problems.length) {
+      console.log('师爷今天不太行：');
+      for (const p of problems) console.log(`  ✗ ${p}`);
+      process.exit(1);
+    }
+    console.log(`师爷在岗。Node ${process.versions.node} · ${total} 条提示词`);
+    console.log(`  ${sample}`);
+    console.log(`  数据: ${dataFile}`);
+  },
+
   help() {
     console.log(`翻译翻译 —— 把大白话翻译成精品提示词
 
   fanyi match <需求...> [--top 8] [--json]   检索（可传多个中/英关键词）
   fanyi show <id> [--json]                   看完整提示词
   fanyi list [--source x] [--tag y] [--limit] 浏览
-  fanyi stats                                库统计`);
+  fanyi stats                                库统计
+  fanyi doctor                               安装自检（Node 版本、数据、检索）`);
   },
 };
 
