@@ -40,7 +40,7 @@ Windows 用 `xcopy /E /I fanyi-fanyi %USERPROFILE%\.dsh\skills\fanyi`，或直�
 
 ## 一次对话长什么样
 
-```text
+````text
 你：翻译翻译，帮我写个周报
 
 师爷翻好了：《周报生成器》 [as-0210]
@@ -63,7 +63,7 @@ Please begin by editing the following text: [工作内容]
 
 那我把你这周做的事理一下——
 **本周完成**：……
-```
+````
 
 ## 它怎么翻的
 

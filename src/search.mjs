@@ -123,12 +123,16 @@ export function search(index, queries, { top = 8, minScore = 0 } = {}) {
   // coverage against those only — they are the part that actually names the task.
   const qLatin = new Map();
   const qCJK = new Map();
-  for (const p of prepared) {
-    for (const term of tokenize(p.text)) {
+  const addTerms = (text) => {
+    for (const term of tokenize(text)) {
       const bucket = hasCJK(term) ? qCJK : qLatin;
       if (!bucket.has(term)) bucket.set(term, Math.min(index.idfOf(term), IDF_CAP));
     }
-  }
+  };
+  // Coverage measures what the caller asked for, not what the glossary guessed;
+  // auto-added synonyms would otherwise water down a correct match.
+  for (const p of prepared) addTerms(p.original);
+  if (!qLatin.size) for (const p of prepared) addTerms(p.added.join(' '));
   const sum = (m) => { let s = 0; for (const v of m.values()) s += v; return s; };
   const useLatin = qLatin.size > 0;
   const qTerms = useLatin ? qLatin : qCJK;
