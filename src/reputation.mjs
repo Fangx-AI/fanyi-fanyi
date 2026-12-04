@@ -1,36 +1,53 @@
-// 「口碑」只有一个来源：这东西是谁出的、被多少人装。不编 star 数，不猜评分。
+// 「口碑」只用能查证的东西：这技能包是谁出的、那个仓库有多少星、在这台机器上
+// 被几个 agent 装过。查不到星的小仓库就不推荐——宁可回落到提示词或直接答。
 //
-// 能拿到的硬信号只有两类：
-//   1. 出处——官方厂商出的技能包，随产品一起发，坏了有人修；
-//   2. 装机面——同一个 skill 同时出现在几个 agent 的技能目录里。
-//
-// 所以这里只给「档位」，不给分数：vendor > bundle > community > unknown。
-// 打分时它只当同分时的偏置，不能盖过「描述对不上口」这种硬伤。
+// star 数是 2026-12 现查的快照（gh search repos / gh api），会过期，
+// 重查命令：gh search repos "<名字>" --json fullName,stargazersCount
 
-const TIERS = { vendor: 0.9, bundle: 0.78, community: 0.7, unknown: 0.55 };
+/** 推荐门槛：仓库不足这个星数，不进候选。 */
+export const MIN_STARS = 50;
 
 const KNOWN = [
-  [/^chatcut-/, 'vendor', 'ChatCut 官方技能包'],
-  [/^office-/, 'vendor', '随 DSH 内置的办公组件'],
-  [/^(image-gen|video-gen|voice|voice-isolation|transcription|music|multicam-sync|shader-gen|visual-analysis|digital-human|hypit|web-browser|widget-forms|skill-creator)$/, 'vendor', '随 DSH 内置'],
-  [/^dbs-/, 'bundle', 'dbskill 工具箱'],
-  [/^superpowers-/, 'bundle', 'superpowers 技能集'],
-  [/^(money-coach|talking-head-guide|app-promo-guide|ugc-ad-guide|product-help)$/, 'bundle', '常用独立技能包'],
+  // 官方厂商出品，随产品发，不算星
+  [/^chatcut-/, { tier: 'vendor', label: 'ChatCut 官方技能包', repo: null, stars: null }],
+  [/^office-/, { tier: 'vendor', label: '随 DSH 内置', repo: null, stars: null }],
+  [
+    /^(image-gen|video-gen|voice|voice-isolation|transcription|music|multicam-sync|shader-gen|visual-analysis|digital-human|hypit|web-browser|widget-forms|skill-creator)$/,
+    { tier: 'vendor', label: '随 DSH 内置', repo: null, stars: null },
+  ],
+  // 有公开仓库的，只认查到的星数
+  [
+    /^dbs-/,
+    { tier: 'bundle', label: 'dbskill 工具箱', repo: 'dontbesilent2025/dbskill', stars: 11654 },
+  ],
+  [
+    /^superpowers/,
+    { tier: 'bundle', label: 'superpowers 技能集', repo: 'obra/superpowers', stars: 332442 },
+  ],
 ];
 
-const DEFAULT = { tier: 'unknown', score: TIERS.unknown, because: '' };
-
-/** Looks up a skill's provenance. Unknown skills get the neutral tier. */
+/** Star count for a known repo, or null when we never verified it. */
 export function reputationOf(name = '') {
-  for (const [re, tier, because] of KNOWN) {
-    if (re.test(name)) return { tier, score: TIERS[tier], because };
-  }
-  return { ...DEFAULT };
+  for (const [re, meta] of KNOWN) if (re.test(name)) return { ...meta };
+  return { tier: 'unknown', label: '', repo: null, stars: null };
 }
 
-/** How much reputation is allowed to move a candidate: at most ±0.04. */
+/**
+ * Can this skill be put in front of the user at all?
+ * Unknown provenance is not recommended: we can't tell a 3-star toy from a
+ * 10k-star toolkit, and recommending blind is how you end up shipping junk.
+ */
+export function isRecommendable(name = '', packaged = false) {
+  const rep = reputationOf(name);
+  if (rep.tier === 'vendor') return true;
+  if (typeof rep.stars === 'number') return rep.stars >= MIN_STARS;
+  // No repo to count: only trust it when it ships a versioned package block.
+  return packaged;
+}
+
+/** Same-provenance tie-break, capped so it can't outrank a bad description. */
 export function reputationBonus(rep, installs = 1) {
-  const base = 0.04 * (rep.score - TIERS.unknown);
+  const base = rep.tier === 'vendor' ? 0.04 : rep.tier === 'bundle' ? 0.03 : 0;
   const breadth = Math.min(0.02, 0.005 * Math.max(0, installs - 1));
   return base + breadth;
 }

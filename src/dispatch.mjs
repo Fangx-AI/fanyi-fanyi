@@ -4,12 +4,12 @@
 import { BM25, expandQuery, search } from './search.mjs';
 import { tokenize, hasCJK } from './tokenize.mjs';
 import { LEXICON } from './lexicon.mjs';
-import { reputationOf, reputationBonus } from './reputation.mjs';
+import { reputationOf, reputationBonus, isRecommendable } from './reputation.mjs';
 
 const NAME_REPEAT = 1;
 const IDF_CAP = 6;
 const SATURATE = 5; // raw BM25 at which the score term is ~63% of full
-const SKILL_MIN = 0.5;
+const SKILL_MIN = 0.55;
 
 const TRIGGER_RE = /(?:师爷[，,]?\s*)?给?翻译翻译|翻译一下(?=这|下|，|,|\s|$)/g;
 
@@ -116,6 +116,8 @@ export function rankSkills(index, text, { top = 6 } = {}) {
   const out = [];
   for (const i of order) {
     if (raw[i] <= 0) continue;
+    // 查不到口碑的小仓库不进候选：低星的不推荐。
+    if (!isRecommendable(index.docs[i].name, index.docs[i].packaged)) continue;
     const doc = index.docs[i];
     const set = new Set(doc.tokens);
     let hit = 0;
@@ -158,7 +160,7 @@ export function rankSkills(index, text, { top = 6 } = {}) {
       description: doc.description,
       dir: doc.dir,
       installs: doc.installs || 1,
-      reputation: rep.because,
+      reputation: rep.label,
       score: Math.round(raw[i] * 1000) / 1000,
       coverage: Math.round(coverage * 100) / 100,
       confidence: Math.round(Math.min(1, confidence) * 100) / 100,

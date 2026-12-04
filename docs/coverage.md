@@ -5,6 +5,18 @@
 - 主路径是**调度已装的 skill**，用 `node scripts/skilltest.mjs` 复现（22 条人话）。
 - 兜底是提示词库，用 `node scripts/eval.mjs` 复现。
 
+## 口碑闸门：哪些 skill 根本没资格被推荐
+
+推荐前先过一道闸，过不了的连候选都不进（`src/reputation.mjs`）：
+
+| 类型 | 例子 | 星数（2026-12 快照） | 能不能推 |
+| --- | --- | --- | --- |
+| 官方厂商包 | `chatcut-*`、`office-*`、DSH 内置 | 不适用 | 能 |
+| 大工具箱 | `dbs-*` → dontbesilent2025/dbskill | 11,654 | 能 |
+| 大工具箱 | `superpowers*` → obra/superpowers | 332,442 | 能 |
+| 带版本块的维护包 | `money-coach`（metadata.version 1.1.0） | 无公开仓库 | 能（只能证明「有人维护」，不证明星数） |
+| 来路不明、无仓库、无版本块 | 一堆本地私藏 | 查不到 | **不能** |
+
 ## 调度：派得出去的（本机 142 个 skill，22/22）
 
 | 你说的话 | 派给 |

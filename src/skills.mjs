@@ -62,12 +62,16 @@ export function readSkill(dir) {
     return null;
   }
   const fm = parseFrontmatter(raw);
+  const hasMeta = /^metadata:/m.test(raw);
   const description = (fm.description || '').replace(/\s+/g, ' ').trim();
   if (!description) return null;
   return {
     name: String(fm.name || path.basename(dir)).trim(),
     description,
     dir,
+    // A version/license block means somebody packages and maintains it, even
+    // when there is no public repo to count stars on.
+    packaged: hasMeta,
   };
 }
 
